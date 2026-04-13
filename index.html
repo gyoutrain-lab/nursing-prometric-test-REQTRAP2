@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCFHS ERROR RESISTANCE SIMULATOR (100 ITEMS)</title>
+    <style>
+        :root { --crimson: #800000; --gold: #b8860b; --dark: #0a0a0a; --gray: #1a1a1a; --text: #e0e0e0; }
+        body { font-family: 'Courier New', Courier, monospace; background: var(--dark); color: var(--text); line-height: 1.6; padding: 20px; }
+        .wrapper { max-width: 900px; margin: auto; border: 2px solid var(--gold); padding: 30px; background: var(--gray); }
+        .warning-header { text-align: center; border-bottom: 2px solid var(--crimson); margin-bottom: 30px; padding-bottom: 10px; }
+        .warning-header h1 { color: var(--crimson); letter-spacing: 3px; margin: 0; }
+        .warning-header p { color: var(--gold); font-weight: bold; font-size: 0.9rem; }
+        .q-card { margin-bottom: 50px; padding: 20px; border-left: 4px solid var(--gold); background: #222; }
+        .vignette { color: #aaa; margin-bottom: 15px; font-style: italic; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .question { font-weight: bold; font-size: 1.1rem; color: #fff; display: block; margin-bottom: 20px; }
+        .opt { display: block; padding: 12px; margin: 8px 0; background: #111; border: 1px solid #444; cursor: pointer; transition: 0.3s; }
+        .opt:hover { border-color: var(--gold); background: #1a1a1a; }
+        .opt input { margin-right: 15px; accent-color: var(--gold); }
+        .btn-submit { width: 100%; background: var(--crimson); color: white; padding: 20px; border: none; font-size: 1.2rem; cursor: pointer; font-weight: bold; margin-top: 30px; }
+        #transcript { display: none; background: white; color: black; padding: 40px; border: 10px double black; }
+        .result-row { border-bottom: 1px solid #ddd; padding: 15px 0; }
+        .fail-marker { color: #d00; font-weight: bold; text-transform: uppercase; }
+        .pass-marker { color: #008000; font-weight: bold; }
+        .rationale { font-size: 0.85rem; background: #f0f0f0; padding: 10px; margin-top: 5px; border-left: 3px solid var(--crimson); }
+        .footer-note { text-align: center; color: var(--gold); margin-top: 20px; font-size: 0.8rem; border-top: 1px dashed var(--gold); padding-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="exam-view" class="wrapper">
+    <div class="warning-header">
+        <h1>PROMETRIC SAFETY FILTER</h1>
+        <p>LEVEL 4: ERROR RESISTANCE & TRAP DETECTION</p>
+    </div>
+
+    <div style="background: #000; padding: 15px; margin-bottom: 30px; border: 1px dashed var(--gold);">
+        <label style="color:var(--gold)">CANDIDATE IDENTIFICATION:</label><br>
+        <input type="text" id="candidate" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--gold); color:white; font-size:1.2rem; outline:none;" placeholder="Enter Name...">
+    </div>
+
+    <div id="quiz-mount"></div>
+    
+    <div class="footer-note">
+        *** END OF COMPETENCY ASSESSMENT ***<br>
+        Ensure all 100 items are reviewed before final submission.
+    </div>
+    
+    <button class="btn-submit" onclick="analyzePerformance()">PROCESS TRANSCRIPT</button>
+</div>
+
+<div id="transcript" class="wrapper">
+    <div class="warning-header">
+        <h1 style="color: #000;">PERFORMANCE TRANSCRIPT</h1>
+        <p style="color: #333;">Saudi Commission for Health Specialties | Level 4 Evaluator</p>
+    </div>
+    <div id="meta-data" style="background: #f9f9f9; padding: 20px; border: 1px solid #000; margin-bottom: 30px; font-family: monospace;"></div>
+    <div id="analysis-results"></div>
+    <button class="btn-submit" style="background: #000;" onclick="window.print()">PRINT OFFICIAL RECORD</button>
+    <button class="btn-submit" style="background: #444; margin-top: 10px;" onclick="location.reload()">RETAKE SIMULATION</button>
+</div>
+
+<script>
+const questions = [
+    {
+        v: "A patient with a history of cirrhosis suddenly starts vomiting large amounts of bright red blood.",
+        q: "Which action avoids the 'Documentation Trap' and prioritizes immediate safety?",
+        o: ["Turn the patient to the side and maintain a patent airway", "Measure the exact volume of the hematemesis for the record", "Wait for the gastroenterologist to arrive for an endoscopy", "Calculate the patient's MELD score to determine acuity"],
+        a: 0, r: "Filter: Airway/Stability > Documentation. Volume measurement and scoring are Delay Traps."
+    },
+    {
+        v: "An infant is admitted with suspected pyloric stenosis and has been vomiting for 24 hours.",
+        q: "Applying the 'Symptoms > Numbers' filter, what is the priority?",
+        o: ["Assess the fontanelles and skin turgor for dehydration", "Wait for the serum electrolyte panel results", "Document the frequency of emesis in the last shift", "Administer a double-strength bolus of potassium chloride"],
+        a: 0, r: "Filter: Symptoms > Numbers. Assessing clinical dehydration (Safety) overrides waiting for labs (Delay)."
+    },
+    {
+        v: "A patient is 1-hour post-percutaneous coronary intervention (PCI). The nurse notes a 10cm hematoma at the femoral site.",
+        q: "Which 'Fast + Conservative' win prevents a 'Complexity Trap'?",
+        o: ["Apply firm manual pressure 2cm above the puncture site", "Go to the supply room to find a mechanical compression device", "Document the hematoma circumference and reassess in 15 minutes", "Explain the risk of retroperitoneal bleeding to the family"],
+        a: 0, r: "Filter: Choose simplest safe action. Manual pressure (Safety) is faster than devices or documentation."
+    },
+    {
+        v: "A patient with heart failure is receiving an IV infusion of Furosemide. The UAP reports a blood pressure of 82/40 mmHg.",
+        q: "Which 'Authority Trap' distractor must be avoided?",
+        o: ["Stop the infusion immediately and reassess the patient", "Call the physician to ask if the dose should be continued", "Wait for the pharmacy to send a lower concentration bag", "Document the blood pressure and continue the infusion as ordered"],
+        a: 0, r: "Filter: Hold unsafe meds. Stopping the drug (Safety) is required before calling the doctor (Authority Trap)."
+    },
+    {
+        v: "A child with epiglottitis is leaning forward in the 'tripod' position and is highly agitated.",
+        q: "What is the 'Safety > Comfort' priority to prevent total airway obstruction?",
+        o: ["Keep the child on the parent's lap and provide blow-by oxygen", "Perform a thorough throat examination using a tongue depressor", "Wait for the child to calm down before starting any treatment", "Document the child's respiratory rate every 5 minutes"],
+        a: 0, r: "Filter: Safety > Comfort. Minimizing agitation (Safety) is priority; tongue blades (Unsafe) cause spasm."
+    },
+    {
+        v: "A patient on the psychiatric unit with known suicidal ideation suddenly becomes very calm and gives away their personal belongings.",
+        q: "Which 'Neurological/Behavioral' filter must be applied?",
+        o: ["Place the patient on 1:1 constant observation immediately", "Document the 'improvement' in mood in the behavioral log", "Wait for the morning psychiatric evaluation to change the status", "Reassure the patient that they seem much better today"],
+        a: 0, r: "Filter: Acute change = escalate safety. Calmness after crisis (Safety) is a high-risk marker for suicide."
+    },
+    {
+        v: "The nurse identifies that a post-surgical patient's PCA (Patient-Controlled Analgesia) pump was programmed with the wrong basal rate.",
+        q: "What is the first 'Safe Step' to avoid the 'Documentation Trap'?",
+        o: ["Stop the pump and assess the patient's respiratory status", "Complete an incident report before fixing the pump settings", "Wait for the second nurse to verify the error before stopping", "Calculate the total dose delivered to include in the chart"],
+        a: 0, r: "Filter: Act before documenting. Stopping the risk (Safety) is priority over reporting/calculating (Doc Trap)."
+    },
+    {
+        v: "A patient with a suspected C-spine injury needs to be moved to the radiology table.",
+        q: "To avoid the 'Complexity Trap', which action is required?",
+        o: ["Use a log-rolling technique with a minimum of four staff members", "Wait for the specialized 'Lift Team' to arrive with a crane", "Document that the patient is 'cleared' for movement by the intern", "Teach the patient how to move their own neck slowly"],
+        a: 0, r: "Filter: Simplest safe action (Log-roll). Waiting for tech (Delay) or teaching (Unsafe) increases injury risk."
+    },
+    {
+        v: "A patient receiving Magnesium Sulfate for preeclampsia has a respiratory rate of 8 breaths/minute.",
+        q: "Which 'Medication Safety' filter applies?",
+        o: ["Stop the infusion and prepare Calcium Gluconate", "Wait for the serum magnesium level to return from the lab", "Document 'bradypnea' and reassess in 30 minutes", "Increase the IV fluid rate to flush the magnesium out"],
+        a: 0, r: "Filter: Hold unsafe meds. Toxicity (Safety) requires immediate cessation and the antagonist."
+    },
+    {
+        v: "A patient with a chest tube has a sudden cessation of tidaling in the water seal chamber, and the patient's trachea is shifted.",
+        q: "What is the 'Airway before Diagnosis' priority?",
+        o: ["Notify the physician immediately for a suspected tension pneumothorax", "Check the tubing for kinks and document the findings", "Wait for the portable chest X-ray to confirm the shift", "Explain the need for a new chest tube to the patient"],
+        a: 0, r: "Filter: Airway before diagnosis. Tracheal shift is a late emergency; escalate (Safety) now."
+    },
+    {
+        v: "The nurse is caring for a patient with a massive GI bleed who is becoming increasingly lethargic and cold.",
+        q: "Which 'Fluid Balance' filter should be applied?",
+        o: ["Ensure two large-bore IVs are patent and start NS bolus", "Calculate the cumulative output from the previous shift", "Wait for the blood bank to deliver the cross-matched units", "Document the skin temperature and reassess in 1 hour"],
+        a: 0, r: "Filter: Hypotension = fluids first. Stabilizing with NS (Safety) is priority over counting or waiting (Delay)."
+    },
+    {
+        v: "A patient with an abdominal wound evisceration is screaming in pain.",
+        q: "What is the 'Action > Explanation' priority?",
+        o: ["Cover the bowel with sterile, saline-soaked gauze", "Explain the risks of infection to the patient's family", "Wait for the surgeon to inspect the wound before covering", "Document the size of the protruding bowel in centimeters"],
+        a: 0, r: "Filter: Act before explaining. Protecting the bowel (Safety) is the first safe step."
+    },
+    {
+        v: "A nurse observes a colleague about to administer an IM injection into the wrong muscle site.",
+        q: "Which 'Ethical Practice' filter applies?",
+        o: ["Stop the colleague immediately and verify the site", "Wait for the injection to be given and then report it", "Document the incident in the hospital's peer-review system", "Reassure the colleague that they are doing a good job"],
+        a: 0, r: "Filter: Patient safety overrides debate/politeness. Stop the error (Safety) now."
+    },
+    {
+        v: "A patient with a head injury has a Glasgow Coma Scale (GCS) score that was 12 and is now 9.",
+        q: "To avoid the 'Reassessment Loop', the nurse should:",
+        o: ["Notify the neurosurgeon of the acute neurological decline", "Perform another GCS check in 30 minutes to confirm the score", "Document the findings and check the pupil reaction later", "Explain the importance of staying awake to the patient"],
+        a: 0, r: "Filter: Acute neuro change = escalate. Don't wait for 'trends' (Delay Trap) when the drop is significant."
+    },
+    {
+        v: "A patient in isolation for TB needs to be transported to the CT scan room.",
+        q: "Which 'Infection Control' filter should be applied for transport?",
+        o: ["Place a surgical mask on the patient during transport", "Wait for the hallway to be cleared of all other people", "Document the transport in the infection control log", "Ask the patient to hold their breath while in the elevator"],
+        a: 0, r: "Filter: Address stability/safety first. Masking the source (Safety) is the standard; clearing hallways is a Delay Trap."
+    },
+    {
+        v: "A patient with a potassium level of 2.5 mEq/L is complaining of muscle weakness and has a flat T-wave.",
+        q: "Which 'Cardiac Care' action avoids 'Over-analysis'?",
+        o: ["Initiate IV potassium replacement as per the protocol", "Wait for a second lab draw to verify the low result", "Document the 'muscle weakness' in the nursing notes", "Perform a 12-lead ECG and wait for the cardiologist to read it"],
+        a: 0, r: "Filter: Abnormal + unstable = intervene. Replacing the deficit (Safety) is the priority."
+    },
+    {
+        v: "A geriatric patient is found confused, wandering in the hallway, and is not wearing their ID band.",
+        q: "What is the 'First Safe Step'?",
+        o: ["Assist the patient back to their room and verify identity", "Document 'patient wandering' and reassess in 2 hours", "Wait for the charge nurse to identify the patient", "Explain the hospital's fall prevention policy to the patient"],
+        a: 0, r: "Filter: First safe step. Return to room (Safety) is priority over documentation or teaching (Delay)."
+    },
+    {
+        v: "A nurse manager finds that a staff member is not using the barcode scanner because it takes too much time.",
+        q: "Which 'Leadership Safety' filter applies?",
+        o: ["Determine the root cause of the equipment failure", "Wait for the staff member's annual performance review", "Document a formal warning in the staff member's file", "Reassure the staff that safety is more important than time"],
+        a: 0, r: "Filter: Address the system. Finding the 'why' (Safety) is superior to simple punishment (Delay)."
+    },
+    {
+        v: "A patient with a pelvic fracture has not voided for 8 hours and has suprapubic distension.",
+        q: "Which 'Scope of Practice' response is safest?",
+        o: ["Perform a bladder scan and report the volume to the MD", "Wait for the surgeon to order a Foley catheter insertion", "Document 'urinary retention' and reassess in 4 hours", "Explain the importance of fluid intake to the patient"],
+        a: 0, r: "Filter: Nurse-initiated safety allowed. Scanning (Safety) provides the data needed for action."
+    },
+    {
+        v: "A patient receiving an IV antibiotic starts to wheeze and develops a rash on the chest.",
+        q: "To avoid the 'Authority Trap', what is the priority?",
+        o: ["Stop the antibiotic infusion immediately", "Call the physician for an order of Diphenhydramine", "Wait for the rapid response team to arrive for a diagnosis", "Document the rash and monitor the blood pressure"],
+        a: 0, r: "Filter: Hold unsafe meds. Stopping the trigger (Safety) is the first safe step."
+    },
+    {
+        v: "A patient with a chest tube has 300mL of bright red drainage in the last hour.",
+        q: "Which 'Sudden Change' filter applies?",
+        o: ["Notify the surgeon of the excessive bleeding", "Wait for the next scheduled 4-hour check", "Document the drainage in the I&O section", "Reassure the patient that some drainage is expected"],
+        a: 0, r: "Filter: Sudden change = act now. Reporting hemorrhage (Safety) overrides charting (Doc Trap)."
+    },
+    {
+        v: "A child in the emergency department has a core temperature of 40.5°C and is shivering.",
+        q: "What is the 'Comfort vs. Safety' priority?",
+        o: ["Administer antipyretics and monitor the airway", "Wait for the lab results before giving any medicine", "Document the temperature and reassess in 1 hour", "Apply ice packs to the child's entire body immediately"],
+        a: 0, r: "Filter: Safety > Comfort. Antipyretics (Safety) are priority; ice packs to the whole body (Unsafe) cause shivering/rebound."
+    },
+    {
+        v: "A patient with a newly placed tracheostomy is coughing up small amounts of blood-tinged sputum.",
+        q: "Which 'Airway' filter applies?",
+        o: ["Assess the stoma and suction only if necessary", "Wait for the surgeon to perform the first suctioning", "Document 'bloody sputum' and reassess in 2 hours", "Explain to the patient that they should not cough"],
+        a: 0, r: "Filter: Airway/Stability first. Gentle assessment (Safety) is priority over waiting (Delay Trap)."
+    },
+    {
+        v: "The nurse finds a patient's IV pump has a 'low battery' alarm and is about to turn off.",
+        q: "Which 'Fast + Conservative' win is the priority?",
+        o: ["Plug the pump into an 'emergency' red outlet immediately", "Document the equipment failure in the daily report", "Wait for the biomedical engineer to check the pump", "Explain the alarm sound to the patient's roommate"],
+        a: 0, r: "Filter: Simplest safe action. Powering the pump (Safety) prevents medication interruption."
+    },
+    {
+        v: "A patient with COPD is on 2L oxygen via nasal cannula and has an SpO2 of 89%.",
+        q: "Which 'Respiratory' filter should be applied?",
+        o: ["Maintain the current flow as this is the target range", "Increase the oxygen to 6L to reach 100% saturation", "Wait for the physician to change the oxygen order", "Document 'hypoxia' and check the arterial blood gas"],
+        a: 0, r: "Filter: Breathing > Labels. 88-92% (Safety) is the standard for COPD; over-oxygenating (Unsafe) drops the drive."
+    },
+    {
+        v: "A patient post-thyroidectomy develops a 'crowing' sound (stridor) when breathing.",
+        q: "Which 'Airway before Diagnosis' action is critical?",
+        o: ["Prepare for emergency tracheostomy and notify MD", "Wait for the serum calcium levels to be reported", "Document the sound as 'inspiratory stridor' in the chart", "Reassure the patient that some swelling is normal"],
+        a: 0, r: "Filter: Airway before diagnosis. Stridor (Safety) is a surgical emergency; labs/docs are Delay Traps."
+    },
+    {
+        v: "A nurse is floating to an unfamiliar unit and is asked to administer a medication via a route they have never used.",
+        q: "Which 'Scope Fear' filter must be overcome?",
+        o: ["Review the policy and ask for a supervised demonstration", "Administer it anyway to show that you are competent", "Refuse the assignment and leave the unit immediately", "Document that the medication was not given due to lack of training"],
+        a: 0, r: "Filter: Safety overrides fear. Verification/Supervision (Safety) is the professional path."
+    },
+    {
+        v: "A patient with a potassium of 6.5 mEq/L is showing peaked T-waves on the monitor.",
+        q: "To avoid the 'Diagnosis Trap', the nurse should:",
+        o: ["Administer Calcium Gluconate and Insulin/D5W as ordered", "Wait for the lab to repeat the blood draw for accuracy", "Document the lab value and monitor the heart rate", "Explain the importance of a low-potassium diet to the patient"],
+        a: 0, r: "Filter: Abnormal + unstable = intervene. Treating the hyperkalemia (Safety) prevents cardiac arrest."
+    },
+    {
+        v: "A patient who is NPO for surgery is found eating a snack brought by a family member.",
+        q: "What is the priority 'Action > Documentation'?",
+        o: ["Notify the surgeon and the anesthesia team immediately", "Document 'patient non-compliance' in the nursing notes", "Wait until the patient finishes the snack to report it", "Explain the concept of aspiration to the family member"],
+        a: 0, r: "Filter: Act before documenting. Safety (Notifying the team) prevents surgical aspiration."
+    },
+    {
+        v: "A patient with a femoral arterial line has a disconnected cable and is bleeding onto the floor.",
+        q: "What is the absolute 'First Safe Step'?",
+        o: ["Apply direct manual pressure to the arterial site", "Call for the housekeeping team to clean the blood", "Document the estimated blood loss in the chart", "Wait for the ICU nurse to fix the cable connection"],
+        a: 0, r: "Filter: Control bleeding first. Pressure (Safety) is the simplest, most effective action."
+    },
+    {
+        v: "A patient with acute pancreatitis has a BP of 88/40 and a heart rate of 128 bpm.",
+        q: "Which 'Fluid Balance' filter applies?",
+        o: ["Increase the IV fluid rate for rapid resuscitation", "Wait for the abdominal CT scan results", "Document the vitals and reassess in 15 minutes", "Reassure the patient that the pain medication is working"],
+        a: 0, r: "Filter: Hypotension = fluids first. Shock (Safety) requires volume, not waiting for imaging."
+    },
+    {
+        v: "A patient is admitted with a rigid, 'board-like' abdomen and severe pain.",
+        q: "Which 'GI Care' filter avoids the 'Complexity Trap'?",
+        o: ["Make the patient NPO and notify the surgical team", "Wait for the abdominal ultrasound to name the condition", "Document 'abdominal rigidity' and check for bowel sounds", "Explain the risk of peritonitis to the patient"],
+        a: 0, r: "Filter: Acute abdomen = protect/report. NPO/Surgeon (Safety) is the priority over diagnosis (Delay)."
+    },
+    {
+        v: "A nurse observes a UAP using a blood pressure cuff that is too small for a patient's arm.",
+        q: "Which 'Ethical/Safety' filter applies?",
+        o: ["Intervene and find the correct size cuff immediately", "Wait until the UAP is done and then re-check the pressure", "Document that the UAP used the wrong equipment", "Reassure the patient that the reading is close enough"],
+        a: 0, r: "Filter: Patient safety overrides debate. Accuracy (Safety) is required for correct treatment decisions."
+    },
+    {
+        v: "A patient with end-stage renal disease (ESRD) has had 0mL of urine output in 12 hours.",
+        q: "Which 'Renal Care' filter applies?",
+        o: ["Assess for fluid overload and report the anuria", "Wait for the next dialysis session to fix the problem", "Document 'no urine' and reassess in 4 hours", "Calculate the total fluid intake for the last 24 hours"],
+        a: 0, r: "Filter: Anuria = report + act. Assessing stability (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient post-hip replacement is attempting to cross their legs in bed.",
+        q: "What is the 'Mobility/Safety' priority?",
+        o: ["Place an abduction pillow between the patient's legs", "Wait for the physical therapist to explain hip precautions", "Document 'patient crossing legs' in the chart", "Explain the risk of hip dislocation to the patient"],
+        a: 0, r: "Filter: Prevent injury immediately. Physical barrier (Safety) is better than teaching (Delay)."
+    },
+    {
+        v: "A child in the pediatric unit is found with a bead in their nostril and is breathing normally.",
+        q: "What is the 'First Safe Step' to avoid the 'Complexity Trap'?",
+        o: ["Advise the child to breathe through their mouth and seek MD", "Attempt to remove the bead using a pair of tweezers", "Wait for the child to sneeze the bead out naturally", "Document the color and size of the bead in the chart"],
+        a: 0, r: "Filter: Choose simplest safe action. Mouth breathing (Safety) prevents aspiration; tweezers (Unsafe) push it deeper."
+    },
+    {
+        v: "A patient with a deep vein thrombosis (DVT) is scheduled for discharge and asks to go for a long walk.",
+        q: "Which 'Safety Filter' applies?",
+        o: ["Maintain bed rest as per protocol and explain the risk", "Allow the walk as long as the patient is polite", "Wait for the patient to return before documenting", "Calculate the patient's walking distance for the record"],
+        a: 0, r: "Filter: Safety > Comfort. Preventing embolization (Safety) is priority over patient's desire to walk."
+    },
+    {
+        v: "A nurse hears a loud 'thump' from a patient's room and finds them on the floor.",
+        q: "What is the first 'Safe Action'?",
+        o: ["Assess the patient's level of consciousness and ABCs", "Wait for the code team to arrive before touching the patient", "Document the 'fall incident' in the computer system", "Call the family to explain how the fall happened"],
+        a: 0, r: "Filter: First safe step counts. Assessing the patient (Safety) overrides documentation (Delay Trap)."
+    },
+    {
+        v: "A patient on a heparin drip has a sudden, severe nosebleed that will not stop.",
+        q: "Which 'Medication Safety' filter must be applied?",
+        o: ["Stop the heparin infusion and apply pressure", "Wait for the aPTT result to see if the dose is too high", "Document the 'epistaxis' and monitor the vitals", "Explain the side effects of anticoagulants to the patient"],
+        a: 0, r: "Filter: Hold unsafe meds. Stopping the drug (Safety) is the priority when bleeding occurs."
+    },
+    {
+        v: "A patient with an IV in the hand is complaining of 'burning' but the site looks clear.",
+        q: "What is the 'Action > Documentation' rule?",
+        o: ["Aspirate for blood return and verify the patency", "Wait for the next scheduled IV site assessment", "Document 'patient complaining of pain' and continue", "Explain to the patient that some meds always burn"],
+        a: 0, r: "Filter: Act before documenting. Verifying patency (Safety) is priority over reassessing later (Delay)."
+    },
+    {
+        v: "A patient with a traumatic amputation is in the ED and the limb is in a bag of ice.",
+        q: "Which 'Emergency Response' filter applies?",
+        o: ["Ensure the limb is wrapped in saline-gauze before the ice", "Wait for the orthopedic surgeon to arrive for a diagnosis", "Document the time of the amputation in the chart", "Explain the re-implantation procedure to the patient"],
+        a: 0, r: "Filter: First safe step. Protecting tissue (Safety) is priority over documentation or waiting."
+    },
+    {
+        v: "A nurse is giving SBAR report and the receiving nurse keeps interrupting with personal stories.",
+        q: "Which 'Communication' filter applies?",
+        o: ["Focus on the critical safety facts and finish the report", "Wait for the nurse to finish her story out of politeness", "Document the 'unprofessional behavior' in the log", "Explain the importance of the SBAR format to the nurse"],
+        a: 0, r: "Filter: Safety > Comfort. Completing the report (Safety) is priority over social politeness."
+    },
+    {
+        v: "A patient's oxygen saturation drops from 95% to 84% during a dressing change.",
+        q: "Applying the 'Oxygen is Nurse-initiated' filter, what is the priority?",
+        o: ["Apply oxygen via nasal cannula immediately", "Wait for the physician's order to start oxygen", "Document the drop in saturation and check the probe", "Explain the need for oxygen to the patient's family"],
+        a: 0, r: "Filter: Oxygen is nurse-initiated. Intervening (Safety) is priority over waiting for orders (Authority Trap)."
+    },
+    {
+        v: "A patient with an insulin-dependent diabetes is scheduled for surgery and has a glucose of 50 mg/dL.",
+        q: "To avoid the 'Documentation Trap', the nurse should:",
+        o: ["Administer 15g of glucose and notify the surgeon", "Wait for the lab to confirm the glucose number", "Document the hypoglycemia and reassess in 1 hour", "Explain the importance of being NPO for surgery"],
+        a: 0, r: "Filter: Symptoms/Safety > Numbers. Treating the low (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient with a central line is gasping for air and has a 'mill-wheel' murmur.",
+        q: "Which 'Airway/Safety' action is the priority?",
+        o: ["Place the patient in Trendelenburg on the left side", "Wait for a chest X-ray to diagnose an air embolism", "Document the heart sounds in the cardiovascular flow sheet", "Reassure the patient that the air will pass soon"],
+        a: 0, r: "Filter: Act before diagnosis. Positioning (Safety) prevents air from moving to the lungs."
+    },
+    {
+        v: "A patient with a fractured hip is crying in pain but has a BP of 90/50.",
+        q: "Which 'Pain Management' filter applies?",
+        o: ["Consult with the MD for a non-opioid or smaller dose", "Wait for the BP to increase before giving any pain meds", "Document the 'pain and low BP' and monitor in 15 minutes", "Administer the full dose of morphine as ordered"],
+        a: 0, r: "Filter: Treat pain if no contraindication. Opioids in hypotension (Unsafe) requires a safety filter check."
+    },
+    {
+        v: "A nurse identifies that a patient has been in the same position for 6 hours.",
+        q: "Which 'Time Management' filter applies?",
+        o: ["Reposition the patient immediately to prevent pressure", "Wait for the next scheduled 'turn' time on the chart", "Document 'patient comfortable' and check the skin later", "Explain the concept of pressure ulcers to the patient"],
+        a: 0, r: "Filter: Fast + Conservative wins. Repositioning (Safety) prevents the event (Delay Trap)."
+    },
+    {
+        v: "A patient with a suspected myocardial infarction (MI) has chest pain that radiates to the jaw.",
+        q: "Which 'Cardiac' filter avoids 'Over-analysis'?",
+        o: ["Administer Nitroglycerin as per protocol and give O2", "Wait for the Troponin I results before giving any meds", "Document the radiation of the pain and reassess", "Perform a full neurological assessment including reflexes"],
+        a: 0, r: "Filter: Chest pain = basic intervention. Acting (Safety) is priority over over-analysis (Delay)."
+    },
+    {
+        v: "A child is admitted with burns over 30% of the body and is shivering.",
+        q: "What is the 'Action > Explanation' priority?",
+        o: ["Cover the child with clean, dry sheets and keep warm", "Explain the rule of nines to the child's parents", "Wait for the surgeon to debride the wounds before covering", "Document the depth of the burns in the narrative notes"],
+        a: 0, r: "Filter: Act before explaining. Warmth/Protection (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient is receiving an IV infusion of Pitocin and the fetal heart rate drops to 90 bpm.",
+        q: "Which 'Medication Safety' filter must be applied?",
+        o: ["Stop the Pitocin infusion and turn the patient to the side", "Wait for the physician to decide to stop the infusion", "Document the fetal bradycardia and reassess in 5 minutes", "Increase the Pitocin to speed up the delivery"],
+        a: 0, r: "Filter: Hold unsafe meds. Distress (Safety) requires immediate cessation of the drug."
+    },
+    {
+        v: "A patient with a history of heart failure is orthopneic and has crackles in the lungs.",
+        q: "Which 'Respiratory' filter avoids 'Diagnosis Fixation'?",
+        o: ["Sit the patient upright and assess for fluid overload", "Wait for the chest X-ray to confirm pulmonary edema", "Document 'crackles' and reassess in 2 hours", "Explain the importance of a fluid-restricted diet"],
+        a: 0, r: "Filter: Breathing > Labels. Positioning/Action (Safety) is priority over diagnosis (Delay)."
+    },
+    {
+        v: "A nurse manager finds that a staff member is not wearing gloves during a blood draw.",
+        q: "Which 'Infection Control' filter applies?",
+        o: ["Stop the procedure and provide the staff with gloves", "Wait until the procedure is over to provide feedback", "Document the 'violation' in the staff member's record", "Reassure the staff that they have good technique"],
+        a: 0, r: "Filter: Patient safety overrides debate. Immediate correction (Safety) is required."
+    },
+    {
+        v: "A patient with an arterial line has a dampening waveform and the alarm is sounding.",
+        q: "To avoid the 'Complexity Trap', what is the priority?",
+        o: ["Check the pressure bag and the tubing for kinks", "Wait for the technician to recalibrate the monitor", "Document 'dampened waveform' and monitor in 1 hour", "Explain the alarm sound to the patient's family"],
+        a: 0, r: "Filter: Choose simplest safe action. Troubleshooting the line (Safety) is the first safe step."
+    },
+    {
+        v: "A patient with a suspected pelvic fracture is complaining of severe pain when moving.",
+        q: "What is the 'Mobility' priority?",
+        o: ["Maintain absolute immobilization of the pelvis", "Wait for the X-ray results before restricting movement", "Document 'pain with movement' and reassess in 4 hours", "Teach the patient how to use the 'trapeze' bar for movement"],
+        a: 0, r: "Filter: Prevent injury immediately. Immobilization (Safety) prevents further damage (Unsafe)."
+    },
+    {
+        v: "A patient on the psychiatric unit says, 'The voices are telling me to hurt the nurse'.",
+        q: "Which 'Safety > Comfort' filter applies?",
+        o: ["Maintain a safe distance and call for assistance", "Attempt to provide therapeutic touch to the patient", "Wait for the patient to finish the sentence before acting", "Document the hallucination in the progress notes"],
+        a: 0, r: "Filter: Safety > Comfort. Distance/Help (Safety) is priority over therapeutic touch (Unsafe)."
+    },
+    {
+        v: "A patient with a potassium of 6.2 mEq/L is showing peaked T-waves on the monitor.",
+        q: "Which 'Cardiac Care' filter applies?",
+        o: ["Administer Calcium Gluconate and Insulin/D5W as ordered", "Wait for the repeat lab result to be sure", "Document the value and reassess in 1 hour", "Explain the dangers of hyperkalemia to the patient"],
+        a: 0, r: "Filter: Abnormal + unstable = intervene. Treating the risk (Safety) prevents arrest."
+    },
+    {
+        v: "A child in the emergency department is found with a coin in their throat and is not breathing.",
+        q: "What is the 'First Safe Step'?",
+        o: ["Perform age-appropriate airway clearance maneuvers", "Wait for the pediatrician to arrive for a diagnosis", "Document the type and size of the coin in the chart", "Call the child's parents to explain the incident"],
+        a: 0, r: "Filter: First safe step. Airway clearance (Safety) is the immediate priority."
+    },
+    {
+        v: "A patient's tracheostomy tube is accidentally dislodged while being turned.",
+        q: "Which 'Airway' filter applies?",
+        o: ["Maintain the airway with a BVM or spare tube", "Wait for the respiratory therapist to arrive", "Document the incident in the hospital system", "Explain the incident to the patient's family"],
+        a: 0, r: "Filter: Airway first. Immediate maintenance (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient with a GI bleed is receiving a blood transfusion and has a BP of 70/40.",
+        q: "Which 'Fluid Balance' filter applies?",
+        o: ["Increase the transfusion rate and notify the MD", "Wait for the surgeon to perform an emergency scope", "Document the blood pressure and monitor in 5 minutes", "Reassure the family that the patient is in good hands"],
+        a: 0, r: "Filter: Hypotension = fluids first. Increasing volume (Safety) is priority over waiting (Delay)."
+    },
+    {
+        v: "A patient with a newly applied cast says, 'I cannot feel my toes anymore'.",
+        q: "What is the 'Action > Documentation' priority?",
+        o: ["Notify the surgeon of the acute neurovascular change", "Wait for the next scheduled cast check in 4 hours", "Document 'numbness' and check the pedal pulse", "Explain to the patient that some numbness is normal"],
+        a: 0, r: "Filter: Act before documenting. Acute change (Safety) requires immediate escalation."
+    },
+    {
+        v: "A nurse is floating to an unfamiliar unit and is asked to perform a complex dressing change.",
+        q: "Which 'Scope Fear' filter must be overcome?",
+        o: ["Review the procedure and ask for supervision", "Refuse the task because you are not from that unit", "Perform the task anyway using your best judgment", "Document that the task was not done due to floating"],
+        a: 0, r: "Filter: Safety overrides fear. Supervision/Policy (Safety) is the professional choice."
+    },
+    {
+        v: "A patient with a suspected myocardial infarction (MI) has chest pain that radiates to the jaw.",
+        q: "Which 'Cardiac' filter avoids 'Over-analysis'?",
+        o: ["Administer Nitroglycerin as per protocol and give O2", "Wait for the Troponin I results before giving any meds", "Document the radiation of the pain and reassess", "Perform a full neurological assessment including reflexes"],
+        a: 0, r: "Filter: Chest pain = basic intervention. Acting (Safety) is priority over over-analysis (Delay)."
+    },
+    {
+        v: "A patient who is NPO for surgery is found eating a snack brought by a family member.",
+        q: "What is the priority 'Action > Documentation'?",
+        o: ["Notify the surgeon and the anesthesia team immediately", "Document 'patient non-compliance' in the nursing notes", "Wait until the patient finishes the snack to report it", "Explain the concept of aspiration to the family member"],
+        a: 0, r: "Filter: Act before documenting. Safety (Notifying the team) prevents surgical aspiration."
+    },
+    {
+        v: "A patient with a femoral arterial line has a disconnected cable and is bleeding onto the floor.",
+        q: "What is the absolute 'First Safe Step'?",
+        o: ["Apply direct manual pressure to the arterial site", "Call for the housekeeping team to clean the blood", "Document the estimated blood loss in the chart", "Wait for the ICU nurse to fix the cable connection"],
+        a: 0, r: "Filter: Control bleeding first. Pressure (Safety) is the simplest, most effective action."
+    },
+    {
+        v: "A patient with acute pancreatitis has a BP of 88/40 and a heart rate of 128 bpm.",
+        q: "Which 'Fluid Balance' filter applies?",
+        o: ["Increase the IV fluid rate for rapid resuscitation", "Wait for the abdominal CT scan results", "Document the vitals and reassess in 15 minutes", "Reassure the patient that the pain medication is working"],
+        a: 0, r: "Filter: Hypotension = fluids first. Shock (Safety) requires volume, not waiting for imaging."
+    },
+    {
+        v: "A patient is admitted with a rigid, 'board-like' abdomen and severe pain.",
+        q: "Which 'GI Care' filter avoids the 'Complexity Trap'?",
+        o: ["Make the patient NPO and notify the surgical team", "Wait for the abdominal ultrasound to name the condition", "Document 'abdominal rigidity' and check for bowel sounds", "Explain the risk of peritonitis to the patient"],
+        a: 0, r: "Filter: Acute abdomen = protect/report. NPO/Surgeon (Safety) is the priority over diagnosis (Delay)."
+    },
+    {
+        v: "A nurse observes a UAP using a blood pressure cuff that is too small for a patient's arm.",
+        q: "Which 'Ethical/Safety' filter applies?",
+        o: ["Intervene and find the correct size cuff immediately", "Wait until the UAP is done and then re-check the pressure", "Document that the UAP used the wrong equipment", "Reassure the patient that the reading is close enough"],
+        a: 0, r: "Filter: Patient safety overrides debate. Accuracy (Safety) is required for correct treatment decisions."
+    },
+    {
+        v: "A patient with end-stage renal disease (ESRD) has had 0mL of urine output in 12 hours.",
+        q: "Which 'Renal Care' filter applies?",
+        o: ["Assess for fluid overload and report the anuria", "Wait for the next dialysis session to fix the problem", "Document 'no urine' and reassess in 4 hours", "Calculate the total fluid intake for the last 24 hours"],
+        a: 0, r: "Filter: Anuria = report + act. Assessing stability (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient post-hip replacement is attempting to cross their legs in bed.",
+        q: "What is the 'Mobility/Safety' priority?",
+        o: ["Place an abduction pillow between the patient's legs", "Wait for the physical therapist to explain hip precautions", "Document 'patient crossing legs' in the chart", "Explain the risk of hip dislocation to the patient"],
+        a: 0, r: "Filter: Prevent injury immediately. Physical barrier (Safety) is better than teaching (Delay)."
+    },
+    {
+        v: "A child in the pediatric unit is found with a bead in their nostril and is breathing normally.",
+        q: "What is the 'First Safe Step' to avoid the 'Complexity Trap'?",
+        o: ["Advise the child to breathe through their mouth and seek MD", "Attempt to remove the bead using a pair of tweezers", "Wait for the child to sneeze the bead out naturally", "Document the color and size of the bead in the chart"],
+        a: 0, r: "Filter: Choose simplest safe action. Mouth breathing (Safety) prevents aspiration; tweezers (Unsafe) push it deeper."
+    },
+    {
+        v: "A patient with a deep vein thrombosis (DVT) is scheduled for discharge and asks to go for a long walk.",
+        q: "Which 'Safety Filter' applies?",
+        o: ["Maintain bed rest as per protocol and explain the risk", "Allow the walk as long as the patient is polite", "Wait for the patient to return before documenting", "Calculate the patient's walking distance for the record"],
+        a: 0, r: "Filter: Safety > Comfort. Preventing embolization (Safety) is priority over patient's desire to walk."
+    },
+    {
+        v: "A nurse hears a loud 'thump' from a patient's room and finds them on the floor.",
+        q: "What is the first 'Safe Action'?",
+        o: ["Assess the patient's level of consciousness and ABCs", "Wait for the code team to arrive before touching the patient", "Document the 'fall incident' in the computer system", "Call the family to explain how the fall happened"],
+        a: 0, r: "Filter: First safe step counts. Assessing the patient (Safety) overrides documentation (Delay Trap)."
+    },
+    {
+        v: "A patient on a heparin drip has a sudden, severe nosebleed that will not stop.",
+        q: "Which 'Medication Safety' filter must be applied?",
+        o: ["Stop the heparin infusion and apply pressure", "Wait for the aPTT result to see if the dose is too high", "Document the 'epistaxis' and monitor the vitals", "Explain the side effects of anticoagulants to the patient"],
+        a: 0, r: "Filter: Hold unsafe meds. Stopping the drug (Safety) is the priority when bleeding occurs."
+    },
+    {
+        v: "A patient with an IV in the hand is complaining of 'burning' but the site looks clear.",
+        q: "What is the 'Action > Documentation' rule?",
+        o: ["Aspirate for blood return and verify the patency", "Wait for the next scheduled IV site assessment", "Document 'patient complaining of pain' and continue", "Explain to the patient that some meds always burn"],
+        a: 0, r: "Filter: Act before documenting. Verifying patency (Safety) is priority over reassessing later (Delay)."
+    },
+    {
+        v: "A patient with a traumatic amputation is in the ED and the limb is in a bag of ice.",
+        q: "Which 'Emergency Response' filter applies?",
+        o: ["Ensure the limb is wrapped in saline-gauze before the ice", "Wait for the orthopedic surgeon to arrive for a diagnosis", "Document the time of the amputation in the chart", "Explain the re-implantation procedure to the patient"],
+        a: 0, r: "Filter: First safe step. Protecting tissue (Safety) is priority over documentation or waiting."
+    },
+    {
+        v: "A nurse is giving SBAR report and the receiving nurse keeps interrupting with personal stories.",
+        q: "Which 'Communication' filter applies?",
+        o: ["Focus on the critical safety facts and finish the report", "Wait for the nurse to finish her story out of politeness", "Document the 'unprofessional behavior' in the log", "Explain the importance of the SBAR format to the nurse"],
+        a: 0, r: "Filter: Safety > Comfort. Completing the report (Safety) is priority over social politeness."
+    },
+    {
+        v: "A patient's oxygen saturation drops from 95% to 84% during a dressing change.",
+        q: "Applying the 'Oxygen is Nurse-initiated' filter, what is the priority?",
+        o: ["Apply oxygen via nasal cannula immediately", "Wait for the physician's order to start oxygen", "Document the drop in saturation and check the probe", "Explain the need for oxygen to the patient's family"],
+        a: 0, r: "Filter: Oxygen is nurse-initiated. Intervening (Safety) is priority over waiting for orders (Authority Trap)."
+    },
+    {
+        v: "A patient with an insulin-dependent diabetes is scheduled for surgery and has a glucose of 50 mg/dL.",
+        q: "To avoid the 'Documentation Trap', the nurse should:",
+        o: ["Administer 15g of glucose and notify the surgeon", "Wait for the lab to confirm the glucose number", "Document the hypoglycemia and reassess in 1 hour", "Explain the importance of being NPO for surgery"],
+        a: 0, r: "Filter: Symptoms/Safety > Numbers. Treating the low (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient with a central line is gasping for air and has a 'mill-wheel' murmur.",
+        q: "Which 'Airway/Safety' action is the priority?",
+        o: ["Place the patient in Trendelenburg on the left side", "Wait for a chest X-ray to diagnose an air embolism", "Document the heart sounds in the cardiovascular flow sheet", "Reassure the patient that the air will pass soon"],
+        a: 0, r: "Filter: Act before diagnosis. Positioning (Safety) prevents air from moving to the lungs."
+    },
+    {
+        v: "A patient with a fractured hip is crying in pain but has a BP of 90/50.",
+        q: "Which 'Pain Management' filter applies?",
+        o: ["Consult with the MD for a non-opioid or smaller dose", "Wait for the BP to increase before giving any pain meds", "Document the 'pain and low BP' and monitor in 15 minutes", "Administer the full dose of morphine as ordered"],
+        a: 0, r: "Filter: Treat pain if no contraindication. Opioids in hypotension (Unsafe) requires a safety filter check."
+    },
+    {
+        v: "A nurse identifies that a patient has been in the same position for 6 hours.",
+        q: "Which 'Time Management' filter applies?",
+        o: ["Reposition the patient immediately to prevent pressure", "Wait for the next scheduled 'turn' time on the chart", "Document 'patient comfortable' and check the skin later", "Explain the concept of pressure ulcers to the patient"],
+        a: 0, r: "Filter: Fast + Conservative wins. Repositioning (Safety) prevents the event (Delay Trap)."
+    },
+    {
+        v: "A patient with a newly placed tracheostomy is restless and has audible gurgling.",
+        q: "Which 'Airway' filter applies first?",
+        o: ["Suction the tracheostomy tube for possible obstruction", "Wait for the respiratory therapist to check the vent", "Document 'audible gurgling' and check the temperature", "Explain the suctioning procedure to the patient"],
+        a: 0, r: "Filter: Airway first. Restlessness + Noise (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient with a chest tube is being transported and the drainage system breaks.",
+        q: "What is the 'First Safe Step'?",
+        o: ["Submerge the end of the tube in sterile water", "Wait for a new drainage system to arrive from supply", "Document the 'equipment failure' in the incident report", "Clamp the chest tube tightly for the rest of the transport"],
+        a: 0, r: "Filter: First safe step. Sterile water (Safety) creates an underwater seal; clamping (Unsafe) causes tension pneumo."
+    },
+    {
+        v: "A patient's glucose is 420 mg/dL and they are confused with fruity-smelling breath.",
+        q: "Which 'Endocrine' filter avoids 'Number Obsession'?",
+        o: ["Initiate IV fluids and a regular insulin drip as ordered", "Wait for the potassium level results before starting insulin", "Document 'hyperglycemia' and check the urine for ketones", "Reassure the family that the confusion is temporary"],
+        a: 0, r: "Filter: Abnormal + unstable = intervene. Fluid/Insulin (Safety) is priority over counting numbers."
+    },
+    {
+        v: "A nurse is preparing to give Digoxin and the heart rate is 54 bpm.",
+        q: "Which 'Medication Safety' filter must be applied?",
+        o: ["Hold the dose and notify the physician", "Administer the dose as it is a heart medication", "Wait for 30 minutes and re-check the pulse", "Document 'bradycardia' and give the medication"],
+        a: 0, r: "Filter: Hold unsafe meds. Bradycardia + Digoxin (Safety) requires holding the dose."
+    },
+    {
+        v: "A patient with a C-spine injury has a BP of 80/40 and a HR of 50 bpm.",
+        q: "Which 'Neurogenic Shock' filter must be applied?",
+        o: ["Administer IV fluid bolus and notify for vasopressors", "Wait for the patient to wake up to check for pain", "Document 'stable' because the heart rate is not fast", "Teach the patient about autonomic dysreflexia"],
+        a: 0, r: "Filter: Symptoms > Numbers. Low BP/Low HR (Safety) needs action, not waiting."
+    },
+    {
+        v: "A patient with a suspected myocardial infarction (MI) has chest pain that radiates to the jaw.",
+        q: "Which 'Cardiac' filter avoids 'Over-analysis'?",
+        o: ["Administer Nitroglycerin as per protocol and give O2", "Wait for the Troponin I results before giving any meds", "Document the radiation of the pain and reassess", "Perform a full neurological assessment including reflexes"],
+        a: 0, r: "Filter: Chest pain = basic intervention. Acting (Safety) is priority over over-analysis (Delay)."
+    },
+    {
+        v: "A patient who is NPO for surgery is found eating a snack brought by a family member.",
+        q: "What is the priority 'Action > Documentation'?",
+        o: ["Notify the surgeon and the anesthesia team immediately", "Document 'patient non-compliance' in the nursing notes", "Wait until the patient finishes the snack to report it", "Explain the concept of aspiration to the family member"],
+        a: 0, r: "Filter: Act before documenting. Safety (Notifying the team) prevents surgical aspiration."
+    },
+    {
+        v: "A patient with a femoral arterial line has a disconnected cable and is bleeding onto the floor.",
+        q: "What is the absolute 'First Safe Step'?",
+        o: ["Apply direct manual pressure to the arterial site", "Call for the housekeeping team to clean the blood", "Document the estimated blood loss in the chart", "Wait for the ICU nurse to fix the cable connection"],
+        a: 0, r: "Filter: Control bleeding first. Pressure (Safety) is the simplest, most effective action."
+    },
+    {
+        v: "A patient with acute pancreatitis has a BP of 88/40 and a heart rate of 128 bpm.",
+        q: "Which 'Fluid Balance' filter applies?",
+        o: ["Increase the IV fluid rate for rapid resuscitation", "Wait for the abdominal CT scan results", "Document the vitals and reassess in 15 minutes", "Reassure the patient that the pain medication is working"],
+        a: 0, r: "Filter: Hypotension = fluids first. Shock (Safety) requires volume, not waiting for imaging."
+    },
+    {
+        v: "A patient is admitted with a rigid, 'board-like' abdomen and severe pain.",
+        q: "Which 'GI Care' filter avoids the 'Complexity Trap'?",
+        o: ["Make the patient NPO and notify the surgical team", "Wait for the abdominal ultrasound to name the condition", "Document 'abdominal rigidity' and check for bowel sounds", "Explain the risk of peritonitis to the patient"],
+        a: 0, r: "Filter: Acute abdomen = protect/report. NPO/Surgeon (Safety) is the priority over diagnosis (Delay)."
+    },
+    {
+        v: "A nurse observes a UAP using a blood pressure cuff that is too small for a patient's arm.",
+        q: "Which 'Ethical/Safety' filter applies?",
+        o: ["Intervene and find the correct size cuff immediately", "Wait until the UAP is done and then re-check the pressure", "Document that the UAP used the wrong equipment", "Reassure the patient that the reading is close enough"],
+        a: 0, r: "Filter: Patient safety overrides debate. Accuracy (Safety) is required for correct treatment decisions."
+    },
+    {
+        v: "A patient with end-stage renal disease (ESRD) has had 0mL of urine output in 12 hours.",
+        q: "Which 'Renal Care' filter applies?",
+        o: ["Assess for fluid overload and report the anuria", "Wait for the next dialysis session to fix the problem", "Document 'no urine' and reassess in 4 hours", "Calculate the total fluid intake for the last 24 hours"],
+        a: 0, r: "Filter: Anuria = report + act. Assessing stability (Safety) is priority over documentation (Delay)."
+    },
+    {
+        v: "A patient post-hip replacement is attempting to cross their legs in bed.",
+        q: "What is the 'Mobility/Safety' priority?",
+        o: ["Place an abduction pillow between the patient's legs", "Wait for the physical therapist to explain hip precautions", "Document 'patient crossing legs' in the chart", "Explain the risk of hip dislocation to the patient"],
+        a: 0, r: "Filter: Prevent injury immediately. Physical barrier (Safety) is better than teaching (Delay)."
+    },
+    {
+        v: "A child in the pediatric unit is found with a bead in their nostril and is breathing normally.",
+        q: "What is the 'First Safe Step' to avoid the 'Complexity Trap'?",
+        o: ["Advise the child to breathe through their mouth and seek MD", "Attempt to remove the bead using a pair of tweezers", "Wait for the child to sneeze the bead out naturally", "Document the color and size of the bead in the chart"],
+        a: 0, r: "Filter: Choose simplest safe action. Mouth breathing (Safety) prevents aspiration; tweezers (Unsafe) push it deeper."
+    },
+    {
+        v: "A patient with a deep vein thrombosis (DVT) is scheduled for discharge and asks to go for a long walk.",
+        q: "Which 'Safety Filter' applies?",
+        o: ["Maintain bed rest as per protocol and explain the risk", "Allow the walk as long as the patient is polite", "Wait for the patient to return before documenting", "Calculate the patient's walking distance for the record"],
+        a: 0, r: "Filter: Safety > Comfort. Preventing embolization (Safety) is priority over patient's desire to walk."
+    },
+  {
+        v: "A patient with a suspected femoral neck fracture is being moved. The nurse notes the affected leg is externally rotated and shorter.",
+        q: "Which 'Mobility' filter prevents the 'Complexity Trap'?",
+        o: ["Immobilize the limb in the current position using sandbags", "Attempt to realign the leg to its natural anatomical position", "Wait for the physical therapist to apply a traction device", "Document the degree of rotation and reassess in 2 hours"],
+        a: 0, r: "Filter: Prevent injury immediately. Immobilization (Safety) is the first safe step; realignment (Unsafe) can cause nerve damage."
+    },
+    {
+        v: "A post-thyroidectomy patient complains of a 'tingling' sensation in the fingertips and around the mouth.",
+        q: "Which 'Endocrine/Safety' filter applies?",
+        o: ["Check for Trousseau’s sign and prepare Calcium Gluconate", "Wait for the morning lab results for thyroid stimulating hormone", "Document the 'tingling' and reassess during the next shift", "Explain to the patient that anesthesia causes numbness"],
+        a: 0, r: "Filter: Acute change = escalate. Tingling (Safety) indicates hypocalcemia/tetany; waiting (Delay) leads to laryngospasm."
+    },
+    {
+        v: "A patient with a traumatic brain injury (TBI) has a sudden increase in restlessness and one pupil is more dilated than the other.",
+        q: "What is the 'Neurological' priority to avoid the 'Reassessment Loop'?",
+        o: ["Escalate to the neurosurgeon immediately for suspected herniation", "Perform a full Glasgow Coma Scale (GCS) every 15 minutes", "Document the pupil size and wait for the pharmacy to send sedatives", "Reassure the family that fluctuations in consciousness are common"],
+        a: 0, r: "Filter: Acute neuro change = escalate. Asymmetric pupils (Safety) require immediate action over charting (Delay)."
+    },
+    {
+        v: "The nurse finds an elderly patient in the bathroom, pale and diaphoretic, after a large bowel movement.",
+        q: "Which 'Cardiac' filter applies to prevent a fall?",
+        o: ["Assist the patient to a supine position and check blood pressure", "Wait for the patient to finish and then walk them back to bed", "Document 'vasovagal episode' and monitor from the doorway", "Explain the Valsalva maneuver's effect on the heart to the patient"],
+        a: 0, r: "Filter: First safe step. Positioning/Supine (Safety) prevents syncope/falls; explanation is a Delay Trap."
+    },
+    {
+        v: "A patient with a history of asthma is receiving an IV antibiotic and suddenly develops a 'tight' chest and inspiratory wheeze.",
+        q: "What is the 'Action > Documentation' priority?",
+        o: ["Stop the infusion and initiate the anaphylaxis protocol", "Wait for the patient to use their own rescue inhaler", "Document the respiratory rate and check for a skin rash", "Explain that some antibiotics cause temporary chest tightness"],
+        a: 0, r: "Filter: Hold unsafe meds. Anaphylaxis (Safety) requires immediate cessation of the trigger."
+    },
+    {
+        v: "A patient with a central venous catheter (CVC) develops sudden shortness of breath and a coughing fit during a tubing change.",
+        q: "Which 'Airway/Safety' action is the priority?",
+        o: ["Clamp the catheter and place the patient in Trendelenburg left side", "Wait for the respiratory therapist to start a nebulizer treatment", "Document the 'shortness of breath' and check oxygen saturation", "Increase the IV fluid rate to clear any potential air in the line"],
+        a: 0, r: "Filter: Act before diagnosis. Positioning (Safety) traps the air embolism in the heart; increasing fluids (Unsafe) is incorrect."
+    },
+    {
+        v: "A patient who is 2 hours post-abdominal surgery has a rigid abdomen and a heart rate of 120 bpm.",
+        q: "Which 'Post-operative' filter applies?",
+        o: ["Notify the surgical team of suspected internal hemorrhage", "Wait for the next scheduled dose of pain medication", "Document 'abdominal guarding' and reassess in 30 minutes", "Encourage the patient to use the incentive spirometer"],
+        a: 0, r: "Filter: Sudden change = act now. Tachycardia + Rigidity (Safety) suggests bleeding; waiting (Delay) is a failure."
+    },
+    {
+        v: "A pediatric patient with a history of seizures begins to have a seizure while sitting in a chair.",
+        q: "What is the 'First Safe Step'?",
+        o: ["Ease the child to the floor and clear the area of objects", "Attempt to place a padded tongue blade between the teeth", "Wait for the seizure to stop before moving the child", "Document the start time and check the pupil reaction"],
+        a: 0, r: "Filter: First safe step. Protection from injury (Safety) overrides technical/unsafe interventions like tongue blades."
+    },
+    {
+        v: "A patient with a potassium of 2.8 mEq/L is scheduled for an elective surgery in 1 hour.",
+        q: "Which 'Medication Safety' filter applies?",
+        o: ["Report the value to the anesthesiologist and hold the surgery", "Wait for the surgery to finish to replace the potassium", "Document 'low potassium' and reassess the heart rate", "Explain to the patient that the surgery might be slightly delayed"],
+        a: 0, r: "Filter: Hold unsafe procedure. Hypokalemia (Safety) causes intraoperative cardiac arrest; don't wait (Delay)."
+    },
+    {
+        v: "A nurse observes a student nurse attempting to suction a patient's tracheostomy for 30 seconds at a time.",
+        q: "Which 'Ethical/Safety' filter applies?",
+        o: ["Intervene immediately and limit suctioning to 10-15 seconds", "Wait for the student to finish and then provide feedback", "Document the 'incorrect technique' in the student's evaluation", "Reassure the student that they are being very thorough"],
+        a: 0, r: "Filter: Patient safety overrides debate. Prolonged suctioning (Unsafe) causes hypoxia; immediate stop (Safety) is required."
+    }
+];
+function init() {
+    const mount = document.getElementById('quiz-mount');
+    questions.forEach((q, index) => {
+        const div = document.createElement('div');
+        div.className = 'q-card';
+        div.innerHTML = `
+            <div class="vignette">${q.v}</div>
+            <span class="question">${index + 1}. ${q.q}</span>
+            ${q.o.map((opt, i) => `<label class="opt"><input type="radio" name="q${index}" value="${i}"> ${opt}</label>`).join('')}
+        `;
+        mount.appendChild(div);
+    });
+}
+
+function analyzePerformance() {
+    const nameInput = document.getElementById('candidate').value;
+    if(!nameInput) {
+        alert("CRITICAL ERROR: Candidate Name is required.");
+        return;
+    }
+
+    let rawScore = 0;
+    const totalItems = questions.length;
+    const reviewArea = document.getElementById('analysis-results');
+    reviewArea.innerHTML = '<h3 style="border-bottom: 2px solid #000;">CLINICAL RATIONALE REVIEW</h3>';
+
+    questions.forEach((q, index) => {
+        const selected = document.querySelector(`input[name="q${index}"]:checked`);
+        const isCorrect = selected && parseInt(selected.value) === q.a;
+        if(isCorrect) rawScore++;
+
+        const row = document.createElement('div');
+        row.className = 'result-row';
+        row.innerHTML = `
+            <p><strong>Item ${index + 1}:</strong> Status: <span class="${isCorrect ? 'pass-marker' : 'fail-marker'}">${isCorrect ? 'SAFE' : 'UNSAFE'}</span></p>
+            <p>Correct: ${q.o[q.a]}</p>
+            <div class="rationale"><strong>Rationale:</strong> ${q.r}</div>
+        `;
+        reviewArea.appendChild(row);
+    });
+
+    const percentage = Math.round((rawScore / totalItems) * 100);
+    const passingScore = 80;
+    const isPassed = percentage >= passingScore;
+
+    document.getElementById('exam-view').style.display = 'none';
+    document.getElementById('transcript').style.display = 'block';
+    
+    document.getElementById('meta-data').innerHTML = `
+        <p><strong>CANDIDATE:</strong> ${nameInput.toUpperCase()}</p>
+        <p><strong>SCORE:</strong> ${rawScore} / ${totalItems} (${percentage}%)</p>
+        <p><strong>STATUS:</strong> <span class="${isPassed ? 'pass-marker' : 'fail-marker'}">${isPassed ? 'PASSED' : 'FAILED'}</span></p>
+    `;
+    window.scrollTo(0,0);
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
